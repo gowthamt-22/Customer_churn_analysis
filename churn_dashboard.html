@@ -1,0 +1,570 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Customer Churn Analysis Dashboard</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;600&display=swap');
+
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  :root {
+    --bg:        #0d1117;
+    --surface:   #161b22;
+    --surface2:  #1c2330;
+    --border:    #30363d;
+    --red:       #f85149;
+    --orange:    #e3702a;
+    --green:     #3fb950;
+    --blue:      #58a6ff;
+    --purple:    #bc8cff;
+    --yellow:    #d29922;
+    --text:      #e6edf3;
+    --muted:     #8b949e;
+    --card-glow: rgba(248,81,73,0.07);
+  }
+
+  body {
+    font-family: 'Inter', sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    min-height: 100vh;
+    padding: 0;
+  }
+
+  /* ── HEADER ── */
+  .header {
+    background: var(--surface);
+    border-bottom: 1px solid var(--border);
+    padding: 20px 32px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    position: sticky;
+    top: 0;
+    z-index: 100;
+  }
+  .header-left { display: flex; align-items: center; gap: 14px; }
+  .logo {
+    width: 36px; height: 36px;
+    background: var(--red);
+    border-radius: 8px;
+    display: grid; place-items: center;
+    font-size: 18px;
+  }
+  .header h1 { font-size: 16px; font-weight: 600; letter-spacing: -0.3px; }
+  .header-sub { font-size: 12px; color: var(--muted); margin-top: 2px; }
+  .badge {
+    background: rgba(248,81,73,0.15);
+    color: var(--red);
+    border: 1px solid rgba(248,81,73,0.3);
+    padding: 4px 10px;
+    border-radius: 20px;
+    font-size: 11px;
+    font-weight: 600;
+    font-family: 'JetBrains Mono', monospace;
+    letter-spacing: 0.5px;
+  }
+
+  /* ── LAYOUT ── */
+  .main { padding: 28px 32px; max-width: 1400px; margin: 0 auto; }
+
+  .section-label {
+    font-size: 11px;
+    font-weight: 600;
+    letter-spacing: 1.2px;
+    text-transform: uppercase;
+    color: var(--muted);
+    margin-bottom: 14px;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .section-label::after {
+    content: '';
+    flex: 1;
+    height: 1px;
+    background: var(--border);
+  }
+
+  /* ── KPI CARDS ── */
+  .kpi-grid {
+    display: grid;
+    grid-template-columns: repeat(6, 1fr);
+    gap: 12px;
+    margin-bottom: 28px;
+  }
+  .kpi-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 18px 16px;
+    position: relative;
+    overflow: hidden;
+    transition: border-color 0.2s;
+  }
+  .kpi-card:hover { border-color: var(--red); }
+  .kpi-card::before {
+    content: '';
+    position: absolute;
+    top: 0; left: 0; right: 0;
+    height: 2px;
+  }
+  .kpi-card.red::before   { background: var(--red); }
+  .kpi-card.orange::before{ background: var(--orange); }
+  .kpi-card.green::before { background: var(--green); }
+  .kpi-card.blue::before  { background: var(--blue); }
+  .kpi-card.purple::before{ background: var(--purple); }
+  .kpi-card.yellow::before{ background: var(--yellow); }
+
+  .kpi-label { font-size: 11px; color: var(--muted); font-weight: 500; margin-bottom: 8px; letter-spacing: 0.3px; }
+  .kpi-value { font-size: 26px; font-weight: 700; font-family: 'JetBrains Mono', monospace; letter-spacing: -1px; }
+  .kpi-card.red    .kpi-value { color: var(--red); }
+  .kpi-card.orange .kpi-value { color: var(--orange); }
+  .kpi-card.green  .kpi-value { color: var(--green); }
+  .kpi-card.blue   .kpi-value { color: var(--blue); }
+  .kpi-card.purple .kpi-value { color: var(--purple); }
+  .kpi-card.yellow .kpi-value { color: var(--yellow); }
+  .kpi-sub { font-size: 11px; color: var(--muted); margin-top: 4px; }
+
+  /* ── CHARTS GRID ── */
+  .charts-row {
+    display: grid;
+    gap: 14px;
+    margin-bottom: 14px;
+  }
+  .row-3 { grid-template-columns: 1fr 1fr 1fr; }
+  .row-2 { grid-template-columns: 1.6fr 1fr; }
+  .row-2b { grid-template-columns: 1fr 1.6fr; }
+
+  .chart-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 20px;
+  }
+  .chart-title {
+    font-size: 13px;
+    font-weight: 600;
+    margin-bottom: 4px;
+    color: var(--text);
+  }
+  .chart-sub {
+    font-size: 11px;
+    color: var(--muted);
+    margin-bottom: 16px;
+  }
+  .chart-wrap { position: relative; }
+
+  /* ── MODEL METRICS TABLE ── */
+  .metrics-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 13px;
+  }
+  .metrics-table th {
+    text-align: left;
+    padding: 8px 12px;
+    font-size: 11px;
+    font-weight: 600;
+    letter-spacing: 0.5px;
+    color: var(--muted);
+    border-bottom: 1px solid var(--border);
+  }
+  .metrics-table td {
+    padding: 10px 12px;
+    border-bottom: 1px solid rgba(48,54,61,0.5);
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 13px;
+  }
+  .metrics-table tr:last-child td { border-bottom: none; }
+  .model-name { font-family: 'Inter', sans-serif !important; font-weight: 600; }
+  .metric-bar-wrap { display: flex; align-items: center; gap: 8px; }
+  .metric-bar {
+    height: 6px;
+    border-radius: 3px;
+    flex-shrink: 0;
+  }
+
+  /* ── RISK DONUT LEGEND ── */
+  .donut-legend {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    margin-top: 16px;
+  }
+  .legend-item { display: flex; align-items: center; gap: 10px; font-size: 13px; }
+  .legend-dot { width: 10px; height: 10px; border-radius: 50%; flex-shrink: 0; }
+  .legend-val { margin-left: auto; font-family: 'JetBrains Mono', monospace; font-weight: 600; font-size: 13px; }
+
+  /* ── FOOTER ── */
+  .footer {
+    border-top: 1px solid var(--border);
+    padding: 16px 32px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    font-size: 12px;
+    color: var(--muted);
+    margin-top: 28px;
+  }
+  .footer strong { color: var(--text); }
+
+  @media (max-width: 1100px) {
+    .kpi-grid { grid-template-columns: repeat(3, 1fr); }
+    .row-3 { grid-template-columns: 1fr 1fr; }
+    .row-2, .row-2b { grid-template-columns: 1fr; }
+  }
+  @media (max-width: 700px) {
+    .kpi-grid { grid-template-columns: repeat(2, 1fr); }
+    .row-3 { grid-template-columns: 1fr; }
+    .main { padding: 16px; }
+    .header { padding: 14px 16px; }
+  }
+</style>
+</head>
+<body>
+
+<header class="header">
+  <div class="header-left">
+    <div class="logo">📉</div>
+    <div>
+      <h1>Customer Churn Analysis</h1>
+      <div class="header-sub">Telecom · 10,000 Records · Logistic Regression + Decision Tree</div>
+    </div>
+  </div>
+  <div class="badge">DT ACCURACY: 84.00%</div>
+</header>
+
+<main class="main">
+
+  <!-- KPI ROW -->
+  <div class="section-label">Key Metrics</div>
+  <div class="kpi-grid">
+    <div class="kpi-card red">
+      <div class="kpi-label">Total Customers</div>
+      <div class="kpi-value">10,000</div>
+      <div class="kpi-sub">Synthetic telecom dataset</div>
+    </div>
+    <div class="kpi-card orange">
+      <div class="kpi-label">Churned</div>
+      <div class="kpi-value">3,811</div>
+      <div class="kpi-sub">Actual label = Yes</div>
+    </div>
+    <div class="kpi-card red">
+      <div class="kpi-label">Churn Rate</div>
+      <div class="kpi-value">38.1%</div>
+      <div class="kpi-sub">Overall attrition</div>
+    </div>
+    <div class="kpi-card purple">
+      <div class="kpi-label">High Risk Customers</div>
+      <div class="kpi-value">3,574</div>
+      <div class="kpi-sub">LR prob ≥ 60%</div>
+    </div>
+    <div class="kpi-card blue">
+      <div class="kpi-label">Avg Monthly Charge</div>
+      <div class="kpi-value">₹64.46</div>
+      <div class="kpi-sub">Across all customers</div>
+    </div>
+    <div class="kpi-card yellow">
+      <div class="kpi-label">Revenue at Risk</div>
+      <div class="kpi-value">₹267K</div>
+      <div class="kpi-sub">High-risk MRR</div>
+    </div>
+  </div>
+
+  <!-- ROW 1: Contract + Internet + Payment -->
+  <div class="section-label">Churn Drivers</div>
+  <div class="charts-row row-3">
+    <div class="chart-card">
+      <div class="chart-title">Churn Rate by Contract Type</div>
+      <div class="chart-sub">Month-to-month customers churn 28× more than two-year</div>
+      <div class="chart-wrap" style="height:200px">
+        <canvas id="contractChart"></canvas>
+      </div>
+    </div>
+    <div class="chart-card">
+      <div class="chart-title">Churn Rate by Internet Service</div>
+      <div class="chart-sub">Fiber optic users show highest churn risk</div>
+      <div class="chart-wrap" style="height:200px">
+        <canvas id="internetChart"></canvas>
+      </div>
+    </div>
+    <div class="chart-card">
+      <div class="chart-title">Churn Rate by Payment Method</div>
+      <div class="chart-sub">Electronic check users churn at 47.5%</div>
+      <div class="chart-wrap" style="height:200px">
+        <canvas id="paymentChart"></canvas>
+      </div>
+    </div>
+  </div>
+
+  <!-- ROW 2: Tenure + Risk Donut -->
+  <div class="section-label">Customer Segmentation</div>
+  <div class="charts-row row-2">
+    <div class="chart-card">
+      <div class="chart-title">Churn Rate by Tenure Cohort</div>
+      <div class="chart-sub">New customers (0–12m) show the sharpest churn risk</div>
+      <div class="chart-wrap" style="height:220px">
+        <canvas id="tenureChart"></canvas>
+      </div>
+    </div>
+    <div class="chart-card">
+      <div class="chart-title">Risk Segment Distribution</div>
+      <div class="chart-sub">Based on LR churn probability score</div>
+      <div class="chart-wrap" style="height:160px; display:flex; align-items:center; gap:24px;">
+        <div style="width:160px; flex-shrink:0;">
+          <canvas id="riskDonut"></canvas>
+        </div>
+        <div class="donut-legend">
+          <div class="legend-item">
+            <div class="legend-dot" style="background:#f85149"></div>
+            <span>High Risk</span>
+            <span class="legend-val" style="color:var(--red)">3,574</span>
+          </div>
+          <div class="legend-item">
+            <div class="legend-dot" style="background:#e3702a"></div>
+            <span>Medium Risk</span>
+            <span class="legend-val" style="color:var(--orange)">1,897</span>
+          </div>
+          <div class="legend-item">
+            <div class="legend-dot" style="background:#3fb950"></div>
+            <span>Low Risk</span>
+            <span class="legend-val" style="color:var(--green)">4,529</span>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ROW 3: Feature Importance + Model Metrics -->
+  <div class="section-label">Model Performance</div>
+  <div class="charts-row row-2b">
+    <div class="chart-card">
+      <div class="chart-title">Model Accuracy Comparison</div>
+      <div class="chart-sub">Logistic Regression vs Decision Tree across all metrics</div>
+      <table class="metrics-table">
+        <thead>
+          <tr>
+            <th>Model</th>
+            <th>Accuracy</th>
+            <th>Precision</th>
+            <th>Recall</th>
+            <th>F1</th>
+            <th>AUC</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td class="model-name" style="color:var(--blue)">Logistic Regression</td>
+            <td>
+              <div class="metric-bar-wrap">
+                <div class="metric-bar" style="width:56px; background:var(--blue)"></div>
+                86.25%
+              </div>
+            </td>
+            <td>79.30%</td>
+            <td>86.48%</td>
+            <td>82.74%</td>
+            <td>89.79%</td>
+          </tr>
+          <tr>
+            <td class="model-name" style="color:var(--orange)">Decision Tree</td>
+            <td>
+              <div class="metric-bar-wrap">
+                <div class="metric-bar" style="width:52px; background:var(--orange)"></div>
+                84.00%
+              </div>
+            </td>
+            <td>82.40%</td>
+            <td>73.75%</td>
+            <td>77.84%</td>
+            <td>89.70%</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+    <div class="chart-card">
+      <div class="chart-title">Top Feature Importances (Decision Tree)</div>
+      <div class="chart-sub">Gini impurity — contract type dominates churn prediction</div>
+      <div class="chart-wrap" style="height:220px">
+        <canvas id="featureChart"></canvas>
+      </div>
+    </div>
+  </div>
+
+</main>
+
+<footer class="footer">
+  <div>Built by <strong>Gowtham Thyagarajan</strong> · Customer Churn Analysis Project · Python · scikit-learn · SQL</div>
+  <div>10,000 records · Seed: 42 · Stratified 80/20 split</div>
+</footer>
+
+<script>
+const C = (id) => document.getElementById(id).getContext('2d');
+const MUTED = '#8b949e';
+const BORDER = '#30363d';
+
+Chart.defaults.color = MUTED;
+Chart.defaults.borderColor = BORDER;
+Chart.defaults.font.family = 'Inter';
+
+// ── CONTRACT CHART ──
+new Chart(C('contractChart'), {
+  type: 'bar',
+  data: {
+    labels: ['Month-to-month', 'One year', 'Two year'],
+    datasets: [{
+      data: [65.5, 10.2, 2.3],
+      backgroundColor: ['#f85149cc', '#e3702acc', '#3fb950cc'],
+      borderColor:     ['#f85149',   '#e3702a',   '#3fb950'],
+      borderWidth: 1, borderRadius: 5
+    }]
+  },
+  options: {
+    responsive: true, maintainAspectRatio: false,
+    plugins: { legend: { display: false },
+      tooltip: { callbacks: { label: ctx => ` ${ctx.parsed.y}% churn rate` } }
+    },
+    scales: {
+      x: { grid: { display: false }, ticks: { font: { size: 11 } } },
+      y: { grid: { color: BORDER }, ticks: { callback: v => v + '%' }, max: 80 }
+    }
+  }
+});
+
+// ── INTERNET CHART ──
+new Chart(C('internetChart'), {
+  type: 'bar',
+  data: {
+    labels: ['Fiber optic', 'No Internet', 'DSL'],
+    datasets: [{
+      data: [47.6, 23.6, 35.0],
+      backgroundColor: ['#f85149cc', '#3fb950cc', '#58a6ffcc'],
+      borderColor:     ['#f85149',   '#3fb950',   '#58a6ff'],
+      borderWidth: 1, borderRadius: 5
+    }]
+  },
+  options: {
+    responsive: true, maintainAspectRatio: false,
+    plugins: { legend: { display: false },
+      tooltip: { callbacks: { label: ctx => ` ${ctx.parsed.y}% churn rate` } }
+    },
+    scales: {
+      x: { grid: { display: false }, ticks: { font: { size: 11 } } },
+      y: { grid: { color: BORDER }, ticks: { callback: v => v + '%' }, max: 65 }
+    }
+  }
+});
+
+// ── PAYMENT CHART ──
+new Chart(C('paymentChart'), {
+  type: 'bar',
+  data: {
+    labels: ['E-check', 'Credit card', 'Mailed', 'Bank xfer'],
+    datasets: [{
+      data: [47.5, 33.4, 34.4, 31.9],
+      backgroundColor: ['#f85149cc', '#58a6ffcc', '#58a6ffcc', '#58a6ffcc'],
+      borderColor:     ['#f85149',   '#58a6ff',   '#58a6ff',   '#58a6ff'],
+      borderWidth: 1, borderRadius: 5
+    }]
+  },
+  options: {
+    responsive: true, maintainAspectRatio: false,
+    plugins: { legend: { display: false },
+      tooltip: { callbacks: { label: ctx => ` ${ctx.parsed.y}% churn rate` } }
+    },
+    scales: {
+      x: { grid: { display: false }, ticks: { font: { size: 11 } } },
+      y: { grid: { color: BORDER }, ticks: { callback: v => v + '%' }, max: 60 }
+    }
+  }
+});
+
+// ── TENURE CHART ──
+new Chart(C('tenureChart'), {
+  type: 'line',
+  data: {
+    labels: ['0–12m', '13–24m', '25–36m', '37–48m', '49m+'],
+    datasets: [{
+      label: 'Churn Rate',
+      data: [39.2, 39.5, 35.9, 35.9, 37.0],
+      borderColor: '#bc8cff',
+      backgroundColor: 'rgba(188,140,255,0.08)',
+      pointBackgroundColor: '#bc8cff',
+      pointRadius: 5, pointHoverRadius: 7,
+      borderWidth: 2, fill: true, tension: 0.4
+    }]
+  },
+  options: {
+    responsive: true, maintainAspectRatio: false,
+    plugins: { legend: { display: false },
+      tooltip: { callbacks: { label: ctx => ` ${ctx.parsed.y}% churn rate` } }
+    },
+    scales: {
+      x: { grid: { display: false } },
+      y: { grid: { color: BORDER }, ticks: { callback: v => v + '%' }, min: 30, max: 45 }
+    }
+  }
+});
+
+// ── RISK DONUT ──
+new Chart(C('riskDonut'), {
+  type: 'doughnut',
+  data: {
+    labels: ['High Risk', 'Medium Risk', 'Low Risk'],
+    datasets: [{
+      data: [3574, 1897, 4529],
+      backgroundColor: ['#f85149bb', '#e3702abb', '#3fb950bb'],
+      borderColor:     ['#f85149',   '#e3702a',   '#3fb950'],
+      borderWidth: 1
+    }]
+  },
+  options: {
+    responsive: true, maintainAspectRatio: false,
+    cutout: '68%',
+    plugins: {
+      legend: { display: false },
+      tooltip: { callbacks: { label: ctx => ` ${ctx.label}: ${ctx.parsed.toLocaleString()}` } }
+    }
+  }
+});
+
+// ── FEATURE IMPORTANCE ──
+const fiLabels = [
+  'Contract: One year', 'Contract: Two year', 'Electronic check',
+  'Fiber optic', 'Monthly Charges', 'Tenure',
+  'No Phone Svc', 'Streaming TV'
+];
+const fiVals = [0.3813, 0.3434, 0.1248, 0.0993, 0.0365, 0.0115, 0.001, 0.0007];
+const fiColors = fiVals.map((v, i) => i < 2 ? '#f85149cc' : i < 4 ? '#e3702acc' : '#58a6ffcc');
+const fiBorder = fiVals.map((v, i) => i < 2 ? '#f85149' : i < 4 ? '#e3702a' : '#58a6ff');
+
+new Chart(C('featureChart'), {
+  type: 'bar',
+  data: {
+    labels: fiLabels.slice().reverse(),
+    datasets: [{
+      data: fiVals.slice().reverse(),
+      backgroundColor: fiColors.slice().reverse(),
+      borderColor: fiBorder.slice().reverse(),
+      borderWidth: 1, borderRadius: 4
+    }]
+  },
+  options: {
+    indexAxis: 'y',
+    responsive: true, maintainAspectRatio: false,
+    plugins: { legend: { display: false },
+      tooltip: { callbacks: { label: ctx => ` Importance: ${(ctx.parsed.x * 100).toFixed(1)}%` } }
+    },
+    scales: {
+      x: { grid: { color: BORDER }, ticks: { callback: v => (v*100).toFixed(0)+'%' } },
+      y: { grid: { display: false }, ticks: { font: { size: 11 } } }
+    }
+  }
+});
+</script>
+</body>
+</html>

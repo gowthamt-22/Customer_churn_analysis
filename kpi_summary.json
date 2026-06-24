@@ -1,0 +1,13 @@
+{
+  "total_customers": 10000,
+  "total_churned": 3811,
+  "overall_churn_rate": 38.11,
+  "high_risk_customers": 3574,
+  "lr_accuracy": 0.8625,
+  "dt_accuracy": 0.84,
+  "lr_auc": 0.8979,
+  "dt_auc": 0.897,
+  "top_driver_1": "Contract_One year",
+  "top_driver_2": "Contract_Two year",
+  "top_driver_3": "PaymentMethod_Electronic check"
+}
